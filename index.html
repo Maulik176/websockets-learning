@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WebSocket Broadcast Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0f0f14;
+      --surface: #1a1a24;
+      --border: #2d2d3a;
+      --text: #e8e8ed;
+      --text-muted: #8888a0;
+      --accent: #00d4aa;
+      --accent-dim: #00a884;
+      --danger: #ff6b6b;
+      --warn: #ffd93d;
+      --glow: rgba(0, 212, 170, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "Outfit", sans-serif;
+      background: var(--bg);
+      background-image: 
+        radial-gradient(ellipse 80% 50% at 50% -20%, var(--glow), transparent),
+        linear-gradient(180deg, var(--bg) 0%, #15151c 100%);
+      color: var(--text);
+      margin: 0;
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 0.5rem;
+      font-weight: 700;
+      font-size: 1.75rem;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #fff 0%, var(--text-muted) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 1.5rem;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--warn);
+      flex-shrink: 0;
+    }
+
+    .status-dot.live {
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--glow);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    .status-dot.error {
+      background: var(--danger);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.7; transform: scale(1.1); }
+    }
+
+    #status {
+      font-size: 0.95rem;
+      font-weight: 500;
+    }
+
+    .status-off { color: var(--warn); }
+    .status-on { color: var(--accent); }
+    .status-error { color: var(--danger); }
+
+    .send-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .send-section h3 {
+      margin: 0 0 1rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .message-form {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    #message-input {
+      flex: 1;
+      min-width: 180px;
+      padding: 0.75rem 1rem;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.95rem;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    #message-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    #message-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--glow);
+    }
+
+    .btn-send {
+      padding: 0.75rem 1.25rem;
+      font-family: "Outfit", sans-serif;
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--bg);
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dim) 100%);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.2s;
+    }
+
+    .btn-send:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 20px var(--glow);
+    }
+
+    .btn-send:active {
+      transform: translateY(0);
+    }
+
+    .btn-send:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .log-section h3 {
+      margin: 0 0 0.75rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    #log {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.85rem;
+      line-height: 1.6;
+      margin: 0;
+      padding: 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      min-height: 280px;
+      max-height: 50vh;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    #log:empty::before {
+      content: "Waiting for activity...";
+      color: var(--text-muted);
+    }
+
+    .log-entry {
+      padding: 0.5rem 0.75rem;
+      margin-bottom: 0.35rem;
+      border-radius: 8px;
+      border-left: 3px solid var(--border);
+      animation: slideIn 0.3s ease-out;
+    }
+
+    .log-entry.system {
+      background: rgba(255, 255, 255, 0.03);
+      border-left-color: var(--text-muted);
+    }
+
+    .log-entry.user {
+      background: rgba(0, 212, 170, 0.08);
+      border-left-color: var(--accent);
+    }
+
+    .log-entry.received {
+      background: rgba(255, 217, 61, 0.06);
+      border-left-color: var(--warn);
+    }
+
+    .log-entry.error {
+      background: rgba(255, 107, 107, 0.08);
+      border-left-color: var(--danger);
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateX(-8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    .log-time {
+      color: var(--text-muted);
+      font-size: 0.8em;
+      margin-right: 0.5rem;
+    }
+
+    .log-label {
+      font-weight: 600;
+      margin-right: 0.35rem;
+    }
+
+    .log-label.user { color: var(--accent); }
+    .log-label.received { color: var(--warn); }
+    .log-label.system { color: var(--text-muted); }
+    .log-label.error { color: var(--danger); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>WebSocket Broadcast Console</h1>
+    <p class="subtitle">Send messages in real time. See them in the stream below.</p>
+
+    <div class="status-bar">
+      <span class="status-dot" id="status-dot"></span>
+      <span id="status" class="status-off">Connecting...</span>
+    </div>
+
+    <section class="send-section">
+      <h3>Send a message</h3>
+      <form id="message-form" class="message-form">
+        <input id="message-input" type="text" placeholder="Type something and hit Enter..." required />
+        <button type="submit" class="btn-send" id="btn-send">Deploy</button>
+      </form>
+    </section>
+
+    <section class="log-section">
+      <h3>Live stream</h3>
+      <div id="log"></div>
+    </section>
+  </div>
+
+  <script>
+    const statusEl = document.getElementById("status");
+    const statusDot = document.getElementById("status-dot");
+    const log = document.getElementById("log");
+    const input = document.getElementById("message-input");
+    const btnSend = document.getElementById("btn-send");
+
+    const CONNECTION_MESSAGES = [
+      "Connection is live.",
+      "You're in. Start sending.",
+      "Ready to broadcast.",
+      "Connected. Go ahead.",
+    ];
+
+    const socket = new WebSocket("ws://localhost:8080");
+
+    function appendLog(label, message, type = "system") {
+      const time = new Date().toLocaleTimeString();
+      const entry = document.createElement("div");
+      entry.className = `log-entry ${type}`;
+      entry.innerHTML = `<span class="log-time">${time}</span><span class="log-label ${type}">${label}</span>${escapeHtml(message)}`;
+      log.insertBefore(entry, log.firstChild);
+      log.scrollTop = 0;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function setStatus(text, state) {
+      statusEl.textContent = text;
+      statusEl.className = state;
+      statusDot.className = "status-dot " + (state === "status-on" ? "live" : state === "status-error" ? "error" : "");
+    }
+
+    function setSendEnabled(enabled) {
+      btnSend.disabled = !enabled;
+    }
+
+    socket.addEventListener("open", () => {
+      const msg = CONNECTION_MESSAGES[Math.floor(Math.random() * CONNECTION_MESSAGES.length)];
+      setStatus("Connected · " + msg, "status-on");
+      setSendEnabled(true);
+      appendLog("System", "✓ " + msg, "system");
+    });
+
+    socket.addEventListener("message", (event) => {
+      const message = event.data.toString();
+      appendLog("Received", message, "received");
+    });
+
+    socket.addEventListener("error", () => {
+      setStatus("Connection error. Is the server running?", "status-error");
+      setSendEnabled(false);
+      appendLog("Error", "WebSocket error occurred", "error");
+    });
+
+    socket.addEventListener("close", () => {
+      setStatus("Disconnected. Refresh to reconnect.", "status-off");
+      setSendEnabled(false);
+      appendLog("System", "Connection closed.", "system");
+    });
+
+    const form = document.getElementById("message-form");
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      if (socket.readyState !== WebSocket.OPEN) {
+        appendLog("System", "Not connected. Wait or refresh.", "error");
+        return;
+      }
+
+      const message = input.value.trim();
+      if (!message) return;
+
+      socket.send(message);
+      appendLog("You", message, "user");
+      input.value = "";
+      input.focus();
+    });
+  </script>
+</body>
+</html>
